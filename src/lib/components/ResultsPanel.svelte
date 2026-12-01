@@ -969,11 +969,11 @@
     min-height: 112px;
     transform: translateY(-50%);
     gap: 4px;
-    border: 1px solid rgba(197, 204, 213, 0.86);
+    border: 1px solid var(--border-strong);
     border-radius: 8px;
     padding: 12px 14px;
     color: var(--text);
-    background: rgba(255, 255, 255, 0.92);
+    background: var(--panel);
     box-shadow: 0 18px 42px rgba(30, 37, 45, 0.22);
     pointer-events: none;
     backdrop-filter: blur(10px);
@@ -1052,13 +1052,13 @@
   }
 
   .file-title span {
-    color: #7a8490;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 500;
   }
 
   .count {
-    color: #7f8a94;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 650;
     text-align: center;
@@ -1189,11 +1189,11 @@
     left: 0;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--accent-strong);
+    background: var(--accent-fill-hover);
   }
 
   .line {
-    color: #88939d;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
@@ -1223,7 +1223,7 @@
   mark {
     border-radius: 4px;
     padding: 0 2px;
-    color: #241800;
+    color: var(--match-text);
     background: var(--highlight);
   }
 

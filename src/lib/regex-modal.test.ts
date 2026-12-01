@@ -11,7 +11,7 @@ describe('regex cheat sheet modal', () => {
     expect(source).toMatch(/\.modal-layer\s*\{[^}]*position:\s*fixed/s);
     expect(source).toMatch(/\.modal-layer\s*\{[^}]*top:\s*0[^}]*right:\s*0[^}]*bottom:\s*0[^}]*left:\s*0/s);
     expect(source).toMatch(/\.modal-layer\s*\{[^}]*box-sizing:\s*border-box/s);
-    expect(source).toMatch(/\.modal-layer\s*\{[^}]*background:\s*rgba\(30, 37, 45, 0\.22\)/s);
+    expect(source).toMatch(/\.modal-layer\s*\{[^}]*background:\s*var\(--overlay\)/s);
     expect(source).not.toMatch(/\b(?:100vw|100vh)\b/);
   });
 

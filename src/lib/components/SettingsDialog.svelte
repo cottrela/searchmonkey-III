@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { ThemePreference } from '$lib/theme';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
     binaryFromTemplate,
@@ -14,10 +15,14 @@
 
   let {
     config,
+    themePreference,
+    onThemeChanged,
     onClose,
     onChanged
   }: {
     config: FileOpenersConfig;
+    themePreference: ThemePreference;
+    onThemeChanged: (theme: ThemePreference) => void;
     onClose: () => void;
     onChanged: (config: FileOpenersConfig) => void;
   } = $props();
@@ -114,6 +119,23 @@
   </header>
 
   <main>
+    <section class="settings-section" aria-labelledby="appearance-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="appearance-title">Appearance</h2>
+          <p>Auto follows your system appearance.</p>
+        </div>
+      </div>
+      <label class="theme-field">
+        <span>Theme</span>
+        <select value={themePreference} onchange={(event) => onThemeChanged(event.currentTarget.value as ThemePreference)}>
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </section>
+
     <section class="settings-section" aria-labelledby="file-opening-title">
       <div class="section-heading">
         <div>
@@ -203,11 +225,15 @@
   header p, .section-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; }
   main { box-sizing: border-box; width: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 34px max(18px, calc((100% - 960px) / 2)) 80px; }
   .settings-section { display: grid; gap: 18px; }
+  .settings-section + .settings-section { margin-top: 32px; }
+  .theme-field { max-width: 240px; }
+  .theme-field select { min-height: 34px; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; color: var(--text); background: var(--input); font: inherit; }
+  .theme-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
   .entries { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .entry { display: grid; grid-template-columns: minmax(100px, .3fr) minmax(180px, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); border-radius: 0; text-align: left; }
   .entry:first-child { border-top: 0; }
-  .entry:hover, .entry.active, .add-entry:hover, .add-entry.active { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+  .entry:hover, .entry.active, .add-entry:hover, .add-entry.active { background: color-mix(in srgb, var(--accent-fill) 7%, var(--surface)); }
   .extension code { display: inline-block; min-width: 52px; padding: 5px 8px; border-radius: 5px; color: var(--text); background: var(--panel); font-weight: 700; }
   .entry-detail { display: grid; min-width: 0; gap: 3px; }
   .entry-detail strong, .entry-detail small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -223,14 +249,14 @@
   .extension-input, .template-input { display: flex; align-items: center; gap: 7px; }
   .template-input input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   button { border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; color: var(--text); background: var(--surface); white-space: nowrap; }
-  .primary { color: white; border-color: var(--accent); background: var(--accent); }
+  .primary { color: var(--on-accent); border-color: var(--accent-fill); background: var(--accent-fill); }
   .examples { display: grid; gap: 7px; color: var(--muted); font-size: 12px; }
   .preview { display: grid; gap: 5px; padding: 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
   .preview > code { overflow-wrap: anywhere; color: var(--text); }
-  .error { color: var(--danger, #b42318); font-size: 12px; }
+  .error { color: var(--danger); font-size: 12px; }
   .editor-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .action-spacer { flex: 1; }
-  .remove { color: var(--danger, #b42318); }
+  .remove { color: var(--danger); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   @media (max-width: 650px) {
     .entry { grid-template-columns: 72px minmax(0, 1fr) auto; }

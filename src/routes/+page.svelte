@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isTauri } from '@tauri-apps/api/core';
+  import { setTheme } from '@tauri-apps/api/app';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { applyTheme, loadThemePreference, THEME_STORAGE_KEY, type ThemePreference } from '$lib/theme';
   import { getVersion } from '@tauri-apps/api/app';
   import { listen } from '@tauri-apps/api/event';
   import { openUrl } from '@tauri-apps/plugin-opener';
@@ -487,7 +491,50 @@
     }
   }
 
+  let themePreference = $state<ThemePreference>('auto');
+  let systemDark = $state(false);
+  let linuxThemeDark = $state(false);
+  let themeReady = $state(false);
+  let linuxDesktop = false;
+
+  function setThemePreference(preference: ThemePreference) {
+    localStorage.setItem(THEME_STORAGE_KEY, preference);
+    themePreference = preference;
+  }
+
+  $effect(() => applyTheme(themePreference, systemDark || linuxThemeDark));
+
+  $effect(() => {
+    const preference = themePreference;
+    if (themeReady && isTauri() && !linuxDesktop) {
+      void setTheme(preference === 'auto' ? null : preference).catch(() => {});
+    }
+  });
+
   onMount(() => {
+    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    linuxDesktop = isTauri() && /Linux/i.test(navigator.userAgent);
+    themePreference = loadThemePreference();
+    const syncTheme = () => {
+      systemDark = systemTheme.matches;
+      // XFCE can report a dark GTK theme without setting a desktop colour scheme.
+      if (linuxDesktop) {
+        void getCurrentWindow().theme()
+          .then((theme) => { linuxThemeDark = theme === 'dark'; })
+          .catch(() => {});
+      }
+    };
+    const syncStoredTheme = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY || event.key === null) {
+        themePreference = loadThemePreference();
+      }
+    };
+    syncTheme();
+    systemTheme.addEventListener('change', syncTheme);
+    window.addEventListener('focus', syncTheme);
+    window.addEventListener('storage', syncStoredTheme);
+    themeReady = true;
+
     const oneUpMedia = window.matchMedia('(max-width: 849px)');
     const fullMedia = window.matchMedia('(min-width: 1100px)');
     const syncConstraint = () => {
@@ -640,6 +687,9 @@
     syncPluginStatusPolling();
 
     return () => {
+      systemTheme.removeEventListener('change', syncTheme);
+      window.removeEventListener('focus', syncTheme);
+      window.removeEventListener('storage', syncStoredTheme);
       document.removeEventListener('visibilitychange', syncAppVisibility);
       window.removeEventListener('focus', syncAppVisibility);
       window.removeEventListener('blur', syncAppVisibility);
@@ -2289,6 +2339,8 @@
   {#if fileOpenersDialogOpen}
     <SettingsDialog
       config={fileOpenersConfig}
+      {themePreference}
+      onThemeChanged={setThemePreference}
       onClose={() => (fileOpenersDialogOpen = false)}
       onChanged={(config) => {
         fileOpenersConfig = config;
@@ -2365,11 +2417,13 @@
   :global(:root) {
     font-family:
       Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    color: #1e252d;
-    background: #eef1f4;
+    color: var(--text);
+    background: var(--canvas);
+    color-scheme: light;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    --canvas: #eef1f4;
     --text: #1e252d;
     --muted: #66717d;
     --surface: #f7f9fa;
@@ -2394,6 +2448,63 @@
     --highlight-row-soft: rgba(229, 174, 56, 0.08);
     --ok: var(--accent);
     --danger: #ba3c32;
+    --accent-fill: #16834a;
+    --accent-fill-hover: #0b5f32;
+    --on-accent: #fff;
+    --warning: #8d5a00;
+    --warning-surface: #fff6e6;
+    --warning-border: #e8d2a8;
+    --match-text: #241800;
+    --match-outline: #b06b00;
+    --info: #485777;
+    --info-surface: #f3f5fb;
+    --info-border: #d5dae9;
+    --purple: #69439b;
+    --purple-surface: #f6f0ff;
+    --purple-border: #dbc8f2;
+    --overlay: rgb(30 37 45 / 26%);
+  }
+
+  :global(:root[data-theme='dark']) {
+    color-scheme: dark;
+    --canvas: #15191d;
+    --text: #e5eaef;
+    --muted: #aab5bf;
+    --surface: #1d2329;
+    --panel: #222930;
+    --input: #191f24;
+    --disabled: #2a323a;
+    --border: #3a454f;
+    --border-subtle: #303941;
+    --border-strong: #54616d;
+    --accent: #73ce9d;
+    --accent-strong: #9de5b9;
+    --accent-soft: #64a580;
+    --accent-wash: #263e33;
+    --focus: rgb(115 206 157 / 32%);
+    --selection: #26362f;
+    --selection-strong: #30493c;
+    --preview-bg: #171d22;
+    --code-bg: #1b2228;
+    --highlight: rgb(208 148 48 / 36%);
+    --highlight-strong: rgb(217 151 43 / 50%);
+    --highlight-row: rgb(208 148 48 / 17%);
+    --highlight-row-soft: rgb(208 148 48 / 9%);
+    --danger: #ff9e94;
+    --accent-fill: #237d4e;
+    --accent-fill-hover: #19633e;
+    --warning: #ffce7b;
+    --warning-surface: #3a2e20;
+    --warning-border: #715737;
+    --match-text: #fff0cc;
+    --match-outline: #e6ad58;
+    --info: #bacdff;
+    --info-surface: #282f49;
+    --info-border: #4b5780;
+    --purple: #d7b7ff;
+    --purple-surface: #382b49;
+    --purple-border: #5e4a77;
+    --overlay: rgb(0 0 0 / 55%);
   }
 
   :global(body) {
@@ -2401,7 +2512,7 @@
     min-height: 100vh;
     overflow: hidden;
     color: var(--text);
-    background: #eef1f4;
+    background: var(--canvas);
   }
 
   :global(button),
@@ -2449,9 +2560,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
     align-items: center;
-    border-bottom: 1px solid #c8d6cc;
+    border-bottom: 1px solid var(--accent-soft);
     padding: 8px 12px;
-    background: #ecf7ef;
+    background: var(--accent-wash);
     color: var(--text);
     font-size: 12px;
   }
@@ -2469,7 +2580,7 @@
   }
 
   .update-copy span {
-    color: #54616a;
+    color: var(--muted);
     font-weight: 650;
   }
 
@@ -2492,21 +2603,21 @@
   }
 
   .update-primary {
-    border-color: var(--accent) !important;
-    color: #ffffff;
-    background: var(--accent);
+    border-color: var(--accent-fill) !important;
+    color: var(--on-accent);
+    background: var(--accent-fill);
   }
 
   .update-primary:hover,
   .update-primary:focus-visible {
-    background: var(--accent-strong);
+    background: var(--accent-fill-hover);
     outline: none;
   }
 
   .update-secondary,
   .update-dismiss {
     color: var(--accent-strong);
-    background: #ffffff;
+    background: var(--panel);
   }
 
   .update-secondary:hover,
@@ -2650,7 +2761,7 @@
     height: 100%;
     border: 0;
     padding: 0;
-    background: rgba(30, 37, 45, 0.24);
+    background: var(--overlay);
   }
 
   .save-dialog {
@@ -2729,7 +2840,7 @@
   }
 
   .save-body input:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
     outline: none;
   }
@@ -2771,9 +2882,9 @@
   }
 
   .save-dialog .primary-save {
-    border-color: var(--accent);
-    color: #ffffff;
-    background: var(--accent);
+    border-color: var(--accent-fill);
+    color: var(--on-accent);
+    background: var(--accent-fill);
   }
 
   .filters-drawer {

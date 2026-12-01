@@ -235,7 +235,7 @@
   }
 
   .chips-input:focus-within {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
   }
 
@@ -250,12 +250,12 @@
     border-radius: 5px;
     padding: 0 5px 0 8px;
     color: var(--text);
-    background: #eef3f7;
+    background: var(--disabled);
     cursor: default;
   }
 
   .chip.selected {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 2px var(--focus);
   }
 
@@ -310,7 +310,7 @@
     height: 24px;
     flex: 1 1 180px;
     border-radius: 4px;
-    background: #fff;
+    background: var(--panel);
     padding: 0 5px;
   }
 

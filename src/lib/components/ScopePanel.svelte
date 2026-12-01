@@ -195,7 +195,7 @@
   .scope-panel {
     min-width: 0;
     border-right: 1px solid var(--border);
-    background: #f7f9fb;
+    background: var(--surface);
     padding: 10px;
     overflow: auto;
   }
@@ -243,7 +243,7 @@
 
   input:focus,
   select:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
     outline: none;
   }

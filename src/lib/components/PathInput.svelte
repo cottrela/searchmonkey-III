@@ -498,7 +498,7 @@
   }
 
   input:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
     outline: none;
   }
@@ -526,7 +526,7 @@
   }
 
   .browse:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
     outline: none;
   }

@@ -126,7 +126,7 @@
     height: 100%;
     border: 0;
     padding: 0;
-    background: rgba(30, 37, 45, 0.32);
+    background: var(--overlay);
   }
 
   .modal-backdrop.locked {
@@ -230,9 +230,9 @@
 
   .primary {
     min-width: 88px;
-    border-color: var(--accent);
-    color: #ffffff;
-    background: var(--accent);
+    border-color: var(--accent-fill);
+    color: var(--on-accent);
+    background: var(--accent-fill);
   }
 
   .primary:disabled {

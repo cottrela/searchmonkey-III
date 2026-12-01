@@ -631,7 +631,7 @@
     border: 1px solid var(--border);
     border-radius: 6px;
     background: var(--input);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px var(--border);
     overflow: hidden;
   }
 
@@ -647,7 +647,7 @@
   }
 
   .match-nav > * + * {
-    border-left: 1px solid rgba(217, 222, 229, 0.72);
+    border-left: 1px solid var(--border);
   }
 
   .nav-label-short {
@@ -655,12 +655,12 @@
   }
 
   .match-nav .file-nav-button {
-    color: #78838e;
+    color: var(--muted);
     font-weight: 650;
   }
 
   .match-nav button:disabled {
-    color: #a4adb6;
+    color: var(--muted);
   }
 
   .match-nav button:not(:disabled):hover,
@@ -862,7 +862,7 @@
     border-right: 1px solid var(--border-subtle);
     padding: 0 6px 0 4px;
     color: var(--muted);
-    background: #edf2f0;
+    background: var(--disabled);
     text-align: right;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
@@ -875,7 +875,7 @@
 
   .line[data-active-match='true'] {
     background: var(--highlight-row);
-    outline: 1px solid #c78413;
+    outline: 1px solid var(--match-outline);
     outline-offset: -1px;
   }
 
@@ -887,7 +887,7 @@
     left: 0;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--accent-strong);
+    background: var(--accent-fill-hover);
     z-index: 1;
   }
 
@@ -904,7 +904,7 @@
 
   .page-break-gutter {
     border-right: 1px solid var(--border-subtle);
-    background: #edf2f0;
+    background: var(--disabled);
   }
 
   .source {
@@ -931,12 +931,12 @@
   .match {
     border-radius: 4px;
     padding: 0 2px;
-    color: #241800;
+    color: var(--match-text);
     background: var(--highlight);
   }
 
   .match.active {
-    outline: 1px solid #b06b00;
+    outline: 1px solid var(--match-outline);
     background: var(--highlight-strong);
   }
 
@@ -1105,11 +1105,11 @@
     }
 
     .mobile-match-nav > * + * {
-      border-left: 1px solid rgba(217, 222, 229, 0.72);
+      border-left: 1px solid var(--border);
     }
 
     .mobile-match-nav .file-nav-button {
-      color: #78838e;
+      color: var(--muted);
       font-weight: 650;
     }
 

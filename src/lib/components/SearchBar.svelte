@@ -310,7 +310,7 @@
     width: 8px;
     height: 2px;
     border-radius: 99px;
-    background: var(--accent);
+    background: var(--accent-fill);
     transform: rotate(42deg);
     transform-origin: left center;
   }
@@ -381,7 +381,7 @@
   }
 
   .query-input:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-fill);
     box-shadow: 0 0 0 3px var(--focus);
     outline: none;
   }
@@ -421,15 +421,15 @@
   }
 
   .primary {
-    border-color: var(--accent);
-    color: #ffffff;
-    background: var(--accent);
+    border-color: var(--accent-fill);
+    color: var(--on-accent);
+    background: var(--accent-fill);
     box-shadow: 0 1px 0 rgba(11, 95, 50, 0.24);
   }
 
   .primary:hover,
   .primary:focus-visible {
-    background: var(--accent-strong);
+    background: var(--accent-fill-hover);
     outline: none;
   }
 
@@ -441,7 +441,7 @@
 
   .secondary {
     border-color: transparent;
-    color: #828c96;
+    color: var(--muted);
     background: transparent;
     font-weight: 600;
   }
@@ -498,7 +498,7 @@
     border-radius: 6px;
     padding: 0 12px;
     place-items: center;
-    color: rgba(102, 113, 125, 0.78);
+    color: var(--muted);
     background: transparent;
     font-weight: 550;
     cursor: pointer;
