@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { NetworkSettings } from '$lib/network-settings';
   import type { ThemePreference } from '$lib/theme';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
@@ -17,15 +18,29 @@
     config,
     themePreference,
     onThemeChanged,
+    networkSettings,
+    networkSettingsError,
+    savingNetworkSettings,
+    onNetworkChanged,
     onClose,
     onChanged
   }: {
     config: FileOpenersConfig;
     themePreference: ThemePreference;
     onThemeChanged: (theme: ThemePreference) => void;
+    networkSettings: NetworkSettings | null;
+    networkSettingsError: string;
+    savingNetworkSettings: boolean;
+    onNetworkChanged: (key: keyof NetworkSettings, enabled: boolean) => void;
     onClose: () => void;
     onChanged: (config: FileOpenersConfig) => void;
   } = $props();
+
+  const networkOptions = [
+    { key: 'update_checks', label: 'Check for updates', detail: 'Check for new versions at startup and from the Help menu.' },
+    { key: 'plugin_marketplace', label: 'Connect to the plugin marketplace', detail: 'Verify purchases, refresh purchased plugins, and download them.' },
+    { key: 'telemetry', label: 'Send telemetry consent', detail: 'Allow Searchmonkey to sync your telemetry choice with searchmonkey.dev.' }
+  ] as const;
 
   let rules = $state<FileOpenerRule[]>([]);
   let editingIndex = $state<number | null>(null);
@@ -136,6 +151,32 @@
       </label>
     </section>
 
+    <section class="settings-section" aria-labelledby="network-title">
+      <h2 id="network-title">Network</h2>
+      {#if networkSettings}
+        <div class="network-options">
+          {#each networkOptions as option (option.key)}
+            <label class="network-option">
+              <input
+                type="checkbox"
+                checked={networkSettings[option.key]}
+                disabled={savingNetworkSettings}
+                onchange={(event) => {
+                  const enabled = event.currentTarget.checked;
+                  event.currentTarget.checked = networkSettings?.[option.key] ?? false;
+                  onNetworkChanged(option.key, enabled);
+                }}
+              />
+              <span>{option.label}<small>{option.detail}</small></span>
+            </label>
+          {/each}
+        </div>
+      {:else if !networkSettingsError}
+        <p role="status">Loading network settings…</p>
+      {/if}
+      {#if networkSettingsError}<p class="error" role="alert">{networkSettingsError}</p>{/if}
+    </section>
+
     <section class="settings-section" aria-labelledby="file-opening-title">
       <div class="section-heading">
         <div>
@@ -230,6 +271,10 @@
   .theme-field select { min-height: 34px; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; color: var(--text); background: var(--input); font: inherit; }
   .theme-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+  .network-options { display: grid; gap: 12px; }
+  .network-option { display: flex; align-items: start; gap: 9px; }
+  .network-option input { width: auto; margin: 2px 0; accent-color: var(--accent-fill); }
+  .network-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
   .entries { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .entry { display: grid; grid-template-columns: minmax(100px, .3fr) minmax(180px, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); border-radius: 0; text-align: left; }
   .entry:first-child { border-top: 0; }

@@ -76,6 +76,37 @@ folder of Windows-1250 files, open **Filters**, set **Encoding**
 to **Central European (Windows-1250)**, and run the search again. Search results
 and the file preview both use the selected encoding.
 
+### Network settings
+
+Open **Settings → Network** to choose which services Searchmonkey can contact.
+
+| Setting | Requests it controls |
+| --- | --- |
+| **Check for updates** | Looks up the latest app release at startup and from **Help → Check for Updates**. |
+| **Connect to the plugin marketplace** | Starts and polls purchase verification, refreshes purchased plugins, and downloads them. The plugin list can display cached purchase information locally. |
+| **Send telemetry consent** | Sends or retries syncing your telemetry choice. Your choice can still be saved locally. |
+
+All three switches are enabled by default. Telemetry still asks for your choice
+before submitting it. Local search and installed plugins remain available with all
+three switches off. Links you explicitly open can still launch your web browser.
+
+To configure a fresh installation before launching it, create `network.json` in
+the app configuration directory. Common locations are
+`~/.config/uk.co.axonara.searchmonkey/` on Linux,
+`~/Library/Application Support/uk.co.axonara.searchmonkey/` on macOS, and
+`%APPDATA%\uk.co.axonara.searchmonkey\` on Windows. For example:
+
+```json
+{
+  "update_checks": false,
+  "plugin_marketplace": false,
+  "telemetry": false
+}
+```
+
+Omitted keys keep their defaults. Restart Searchmonkey after editing the file
+manually.
+
 ## Command line
 
 Searchmonkey accepts a small, ripgrep-inspired command line that opens the desktop interface. A pattern starts the search immediately; passing only a path populates the path field without searching.

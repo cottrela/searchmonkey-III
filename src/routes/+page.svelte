@@ -55,6 +55,7 @@
   } from '$lib/search';
   import { normalizeExcludePatterns, normalizeIncludePatterns } from '$lib/patterns';
   import { filename, normalizeGlobPattern, parentPath } from '$lib/paths';
+  import { loadNetworkSettings, saveNetworkSettings, type NetworkSettings } from '$lib/network-settings';
   import { loadTelemetryState, syncTelemetryConsent, type TelemetryState } from '$lib/telemetry';
   import {
     defaultFileOpenersConfig,
@@ -136,6 +137,9 @@
   let defaultHomePath = '';
   let aboutDialogOpen = $state(false);
   let regexCheatSheetOpen = $state(false);
+  let networkSettings = $state<NetworkSettings | null>(null);
+  let networkSettingsError = $state('');
+  let savingNetworkSettings = $state(false);
   let telemetryState = $state<TelemetryState | null>(null);
   let telemetryDialogOpen = $state(false);
   let telemetryFirstRun = $state(false);
@@ -411,9 +415,15 @@
   }
 
   async function checkForAvailableUpdate(manual = false) {
+    if (!networkSettings?.update_checks) {
+      if (manual) errorMessage = 'Update checks are disabled or unavailable in Settings → Network.';
+      return;
+    }
     try {
       const currentVersion = await getVersion();
+      if (!networkSettings?.update_checks) return;
       const update = await getAvailableUpdate(currentVersion);
+      if (!networkSettings?.update_checks) return;
       if (!update) {
         if (manual) {
           availableUpdate = null;
@@ -496,6 +506,55 @@
     }
   }
 
+  async function initializeNetworkSettings() {
+    try {
+      networkSettings = await loadNetworkSettings();
+    } catch (error) {
+      networkSettingsError = normalizeError(error);
+      return;
+    }
+
+    void checkForAvailableUpdate();
+    if (!networkSettings.telemetry) return;
+
+    const stored = loadTelemetryState();
+    telemetryState = stored;
+    if (!stored.prompted || !stored.consent) {
+      telemetryFirstRun = true;
+      telemetryDialogOpen = true;
+      return;
+    }
+
+    const nextState = await syncTelemetryConsent(stored);
+    if (!networkSettings.telemetry) return;
+    telemetryState = nextState;
+    if (hasPendingTelemetrySync(nextState)) {
+      telemetryFirstRun = false;
+      telemetryDialogOpen = true;
+    }
+  }
+
+  async function changeNetworkSetting(key: keyof NetworkSettings, enabled: boolean) {
+    if (!networkSettings || savingNetworkSettings) return;
+    const previous = networkSettings;
+    const next = { ...previous, [key]: enabled };
+    savingNetworkSettings = true;
+    networkSettingsError = '';
+    try {
+      await saveNetworkSettings(next);
+      networkSettings = next;
+      if (!next.update_checks) availableUpdate = null;
+      if (!next.telemetry) {
+        telemetryFirstRun = false;
+        telemetryDialogOpen = false;
+      }
+    } catch (error) {
+      networkSettingsError = normalizeError(error);
+    } finally {
+      savingNetworkSettings = false;
+    }
+  }
+
   let themePreference = $state<ThemePreference>('auto');
   let systemDark = $state(false);
   let linuxThemeDark = $state(false);
@@ -564,7 +623,7 @@
     recentSearches = loadCriteria(RECENT_SEARCHES_KEY);
     savedSearches = loadCriteria(SAVED_SEARCHES_KEY);
     fileOpenersConfig = loadFileOpenersConfig();
-    void checkForAvailableUpdate();
+    void initializeNetworkSettings();
     void listen('open-improve-searchmonkey', () => {
       openTelemetryPreferences();
     }).then((unlisten) => {
@@ -664,19 +723,6 @@
       }
       applyCliLaunch(request);
     });
-    telemetryState = loadTelemetryState();
-    if (!telemetryState.prompted || !telemetryState.consent) {
-      telemetryFirstRun = true;
-      telemetryDialogOpen = true;
-    } else {
-      void syncTelemetryConsent(telemetryState).then((nextState) => {
-        telemetryState = nextState;
-        if (hasPendingTelemetrySync(nextState)) {
-          telemetryFirstRun = false;
-          telemetryDialogOpen = true;
-        }
-      });
-    }
 
     homeDir()
       .then((home) => {
@@ -782,7 +828,7 @@
   }
 
   function shouldPollPurchaseConnection() {
-    return pluginDialogOpen && pluginStatus?.purchase_connection.state === 'pending';
+    return Boolean(networkSettings?.plugin_marketplace && pluginDialogOpen && pluginStatus?.purchase_connection.state === 'pending');
   }
 
   function clearPurchasePollTimer() {
@@ -1344,6 +1390,7 @@
   }
 
   function openTelemetryPreferences() {
+    telemetryState = loadTelemetryState();
     telemetryFirstRun = false;
     telemetryDialogOpen = true;
   }
@@ -2350,6 +2397,7 @@
   {#if telemetryDialogOpen && telemetryState}
     <TelemetryConsentDialog
       firstRun={telemetryFirstRun}
+      syncEnabled={Boolean(networkSettings?.telemetry)}
       telemetry={telemetryState}
       onClose={closeTelemetryPreferences}
       onSaved={handleTelemetrySaved}
@@ -2361,6 +2409,10 @@
       config={fileOpenersConfig}
       {themePreference}
       onThemeChanged={setThemePreference}
+      {networkSettings}
+      {networkSettingsError}
+      {savingNetworkSettings}
+      onNetworkChanged={changeNetworkSetting}
       onClose={() => (fileOpenersDialogOpen = false)}
       onChanged={(config) => {
         fileOpenersConfig = config;

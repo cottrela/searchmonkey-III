@@ -1,5 +1,6 @@
 pub mod app_auth;
 pub mod cli;
+mod network_settings;
 pub mod plugins;
 pub mod search;
 
@@ -754,6 +755,7 @@ fn refresh_purchase_entitlements(
     plugin_index: State<'_, PluginIndexRuntime>,
     app_auth: State<'_, app_auth::AppAuthRuntime>,
 ) -> Result<plugins::runtime::PluginIndexSummary, String> {
+    network_settings::require_plugin_marketplace(&app)?;
     app_auth
         .refresh_entitlements(&app)
         .inspect_err(|error| app_auth::reconcile_refresh_failure(&app_auth, error))
@@ -768,6 +770,7 @@ fn start_purchase_email_verification(
     app_auth: State<'_, app_auth::AppAuthRuntime>,
     email: String,
 ) -> Result<plugins::runtime::PluginIndexSummary, String> {
+    network_settings::require_plugin_marketplace(&app)?;
     app_auth
         .start_email_verification(&app, email.trim())
         .map_err(|err| err.to_string())?;
@@ -780,6 +783,7 @@ fn poll_purchase_connection(
     plugin_index: State<'_, PluginIndexRuntime>,
     app_auth: State<'_, app_auth::AppAuthRuntime>,
 ) -> Result<plugins::runtime::PluginIndexSummary, String> {
+    network_settings::require_plugin_marketplace(&app)?;
     app_auth
         .poll_pending_request(&app)
         .inspect_err(|error| app_auth::reconcile_refresh_failure(&app_auth, error))
@@ -804,6 +808,7 @@ fn install_purchased_plugin(
     app_auth: State<'_, app_auth::AppAuthRuntime>,
     plugin_id: String,
 ) -> Result<InstallPluginResult, String> {
+    network_settings::require_plugin_marketplace(&app)?;
     let (plugin_id, version, _status) = app_auth
         .install_marketplace_plugin(&app, &plugin_index, plugin_id.trim())
         .map_err(|err| err.to_string())?;
@@ -1472,6 +1477,8 @@ pub fn run() {
             clear_search,
             copy_text,
             disconnect_purchase_connection,
+            network_settings::get_network_settings,
+            network_settings::save_network_settings,
             get_plugin_index_summary,
             get_results,
             get_plugin_issue_counts,

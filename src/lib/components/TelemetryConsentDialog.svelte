@@ -10,11 +10,13 @@
 
   let {
     firstRun = false,
+    syncEnabled,
     telemetry,
     onClose,
     onSaved
   }: {
     firstRun?: boolean;
+    syncEnabled: boolean;
     telemetry: TelemetryState;
     onClose?: () => void;
     onSaved?: (state: TelemetryState) => void;
@@ -41,7 +43,7 @@
   async function saveConsent() {
     saving = true;
 
-    const nextState = await saveTelemetryConsent(selectedConsent);
+    const nextState = await saveTelemetryConsent(selectedConsent, syncEnabled);
     saving = false;
     onSaved?.(nextState);
     onClose?.();
@@ -71,6 +73,9 @@
     </header>
 
     <div class="content">
+      {#if !syncEnabled}
+        <p>Telemetry requests are disabled in Settings → Network. Your choice is saved locally.</p>
+      {/if}
       <p>Searchmonkey may send:</p>
       <ul>
         <li>anonymous crash reports</li>

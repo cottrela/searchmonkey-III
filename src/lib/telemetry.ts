@@ -40,17 +40,18 @@ export function loadTelemetryState(): TelemetryState {
   };
 }
 
-export async function saveTelemetryConsent(consent: TelemetryConsent): Promise<TelemetryState> {
+export async function saveTelemetryConsent(consent: TelemetryConsent, sync: boolean): Promise<TelemetryState> {
   const current = loadTelemetryState();
   localStorage.setItem(CONSENT_KEY, consent);
   localStorage.setItem(PROMPTED_KEY, 'true');
 
-  return syncTelemetryConsent({
+  const next = {
     ...current,
     consent,
     prompted: true,
     lastError: null
-  });
+  };
+  return sync ? syncTelemetryConsent(next) : next;
 }
 
 export async function syncTelemetryConsent(state = loadTelemetryState()): Promise<TelemetryState> {
