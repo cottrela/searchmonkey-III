@@ -1,4 +1,5 @@
 mod encoding;
+pub mod names;
 pub mod ripgrep;
 pub mod runner;
 
@@ -46,6 +47,8 @@ fn default_true() -> bool {
 pub struct SearchMatch {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub path_kind: Option<PathKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub preview_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_context: Option<String>,
@@ -60,6 +63,13 @@ pub struct SearchMatch {
     pub absolute_offset: Option<u64>,
     pub file_size: Option<u64>,
     pub modified_secs: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PathKind {
+    File,
+    Folder,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

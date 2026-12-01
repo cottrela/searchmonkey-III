@@ -18,6 +18,7 @@ use plugins::{
     runtime::PluginIndexRuntime,
 };
 use search::{
+    names::{is_name_only, search_names},
     ripgrep::RipgrepSidecarProvider,
     runner::{run_rg_child, SearchRunOptions},
     FilePreview, FilePreviewLine, FilePreviewPageBreak, SearchMatch, SearchProvider, SearchRequest,
@@ -107,6 +108,17 @@ async fn search_files(
     request: SearchRequest,
     plugin_index: State<'_, PluginIndexRuntime>,
 ) -> Result<Vec<SearchMatch>, String> {
+    if is_name_only(&request) {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let mut results = Vec::new();
+            let limit = request.max_matches.unwrap_or(UI_RESULT_LIMIT).max(1);
+            search_names(&request, limit, || false, |result| results.push(result))
+                .map_err(|err| err.to_string())?;
+            Ok(results)
+        })
+        .await
+        .map_err(|err| err.to_string())?;
+    }
     queue_plugin_scan_for_path(&plugin_index, &request.path);
     let provider = RipgrepSidecarProvider::new(app);
     plugin_index.search_started();
@@ -364,6 +376,9 @@ async fn open_file_path(request: OpenFileRequest) -> Result<(), String> {
 
 fn open_path(request: OpenFileRequest) -> Result<(), String> {
     let path = existing_path(request.path)?;
+    if path.is_dir() {
+        return open_path_native(path.to_string_lossy().to_string());
+    }
     let Some(command) = request
         .command
         .map(|value| value.trim().to_string())
@@ -934,11 +949,55 @@ async fn start_search(
     sessions: State<'_, SearchSessions>,
     plugin_index: State<'_, PluginIndexRuntime>,
 ) -> Result<StartedSearch, String> {
-    queue_plugin_scan_for_path(&plugin_index, &request.path);
     let search_id = sessions.next_id.fetch_add(1, Ordering::Relaxed) + 1;
     let session = Arc::new(SearchSession::new(search_id));
-    let provider = RipgrepSidecarProvider::new(app.clone());
     let result_limit = request.max_matches.unwrap_or(UI_RESULT_LIMIT).max(1);
+    if is_name_only(&request) {
+        let encoding = request.encoding.clone();
+        sessions
+            .sessions
+            .lock()
+            .map_err(|_| "search session store is unavailable".to_string())?
+            .insert(search_id, session.clone());
+        set_search_state(&session, SearchState::Running, None);
+        thread::spawn(move || {
+            let result = search_names(
+                &request,
+                result_limit,
+                || {
+                    session
+                        .status
+                        .lock()
+                        .is_ok_and(|status| status.state == SearchState::Cancelling)
+                },
+                |result| {
+                    if let Ok(mut results) = session.results.lock() {
+                        results.push(result);
+                        if let Ok(mut status) = session.status.lock() {
+                            status.total_matches = results.len();
+                        }
+                    }
+                },
+            );
+            if let Ok(mut status) = session.status.lock() {
+                if status.state == SearchState::Cancelling {
+                    status.state = SearchState::Cancelled;
+                } else if let Err(error) = result {
+                    status.state = SearchState::Failed;
+                    status.error_message = Some(format!("{error:#}"));
+                } else {
+                    status.state = SearchState::Completed;
+                }
+            }
+        });
+        return Ok(StartedSearch {
+            search_id,
+            encoding,
+        });
+    }
+
+    queue_plugin_scan_for_path(&plugin_index, &request.path);
+    let provider = RipgrepSidecarProvider::new(app.clone());
     let modified_after = request.modified_after;
     let result_path_filter = crate::search::ripgrep::ResultPathFilter::from_request(&request);
     if crate::search::debug_logging_enabled() {
@@ -1074,7 +1133,9 @@ fn get_results(
 #[tauri::command]
 fn cancel_search(sessions: State<'_, SearchSessions>, search_id: u64) -> Result<(), String> {
     let session = find_session(&sessions, search_id)?;
-    set_search_state(&session, SearchState::Cancelling, None);
+    if !mark_search_cancelling(&session) {
+        return Ok(());
+    }
 
     let child_pid = session
         .child_pid
@@ -1095,7 +1156,7 @@ fn clear_search(sessions: State<'_, SearchSessions>, search_id: u64) -> Result<(
         .lock()
         .map_err(|_| "search session store is unavailable".to_string())?
         .remove(&search_id);
-    if let Some(session) = session {
+    if let Some(session) = session.filter(|session| mark_search_cancelling(session)) {
         let child_pid = session
             .child_pid
             .lock()
@@ -1107,6 +1168,17 @@ fn clear_search(sessions: State<'_, SearchSessions>, search_id: u64) -> Result<(
     }
 
     Ok(())
+}
+
+fn mark_search_cancelling(session: &SearchSession) -> bool {
+    let Ok(mut status) = session.status.lock() else {
+        return false;
+    };
+    if !matches!(status.state, SearchState::Starting | SearchState::Running) {
+        return false;
+    }
+    status.state = SearchState::Cancelling;
+    true
 }
 
 fn find_session(

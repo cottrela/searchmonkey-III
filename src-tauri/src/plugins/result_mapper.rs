@@ -192,6 +192,7 @@ mod tests {
 
         let mapped = map_search_match(
             SearchMatch {
+                path_kind: None,
                 path: text_path.to_string_lossy().to_string(),
                 preview_path: None,
                 display_context: None,
@@ -261,6 +262,7 @@ mod tests {
         let registry = PluginRegistry::default();
         let mapped = map_search_match(
             SearchMatch {
+                path_kind: None,
                 path: text_path.to_string_lossy().to_string(),
                 preview_path: None,
                 display_context: None,
@@ -352,6 +354,7 @@ mod tests {
 
         let mapped = map_search_match(
             SearchMatch {
+                path_kind: None,
                 path: text_path.to_string_lossy().to_string(),
                 preview_path: None,
                 display_context: None,

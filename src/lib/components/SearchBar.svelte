@@ -163,15 +163,15 @@
           bind:value={pathQuery}
           aria-label="File or folder name"
           placeholder="File or folder name"
-          title="Only search files whose name or parent folder contains this text"
+          title="Find files and folders by name. To search their contents, also enter search text."
           autocomplete="off"
           spellcheck="false"
         />
         <button
           class="clear-name"
           type="button"
-          aria-label="Remove file or folder name filter"
-          title="Remove name filter"
+          aria-label="Remove file or folder name"
+          title="Remove name search"
           onclick={() => { pathQuery = ''; pathQueryVisible = false; }}
         >×</button>
       </div>
@@ -179,7 +179,7 @@
       <button
         class="add-name"
         type="button"
-        title="Limit the search to a file or folder name"
+        title="Search by file or folder name"
         onclick={() => (pathQueryVisible = true)}
       >+ Name</button>
     {/if}
