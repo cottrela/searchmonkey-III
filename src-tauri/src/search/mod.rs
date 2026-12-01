@@ -1,3 +1,4 @@
+mod encoding;
 pub mod ripgrep;
 pub mod runner;
 

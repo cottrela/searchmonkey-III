@@ -197,8 +197,10 @@ impl RipgrepSidecarProvider {
         args
     }
 
-    pub fn spawn(&self, request: SearchRequest) -> Result<Child> {
+    pub fn spawn(&self, mut request: SearchRequest) -> Result<(Child, String)> {
         let program = sidecar_path("rg")?;
+        resolve_auto_encoding(&mut request);
+        let encoding = request.encoding.clone();
         let args = Self::args(request, &self.plugin_registry);
 
         if debug_logging_enabled() {
@@ -233,7 +235,7 @@ impl RipgrepSidecarProvider {
             }
         }
 
-        Ok(command.spawn()?)
+        Ok((command.spawn()?, encoding))
     }
 
     pub fn parse_match(line: &[u8]) -> Option<SearchMatch> {
@@ -401,7 +403,7 @@ impl SearchProvider for RipgrepSidecarProvider {
     async fn search(&self, request: SearchRequest) -> Result<Vec<SearchMatch>> {
         let modified_after = request.modified_after;
         let result_path_filter = ResultPathFilter::from_request(&request);
-        let mut child = self.spawn(request)?;
+        let (mut child, _) = self.spawn(request)?;
         let mut matches = Vec::new();
 
         if let Some(stdout) = child.stdout.take() {
@@ -634,6 +636,16 @@ fn normalize_path_for_matching(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+fn resolve_auto_encoding(request: &mut SearchRequest) {
+    if request.encoding != "auto" {
+        return;
+    }
+    let path = PathBuf::from(expand_search_path(&request.path));
+    if path.is_file() && super::encoding::looks_like_windows_1250(&path) {
+        request.encoding = "windows-1250".to_string();
+    }
+}
+
 fn expand_search_path(path: &str) -> String {
     if path == "~" {
         return home_dir().unwrap_or_else(|| path.to_string());
@@ -656,7 +668,9 @@ fn home_dir() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{expand_search_path, ResultPathFilter, RipgrepSidecarProvider};
+    use super::{
+        expand_search_path, resolve_auto_encoding, ResultPathFilter, RipgrepSidecarProvider,
+    };
     use crate::{plugins::registry::PluginRegistry, search::SearchRequest};
     use std::path::Path;
 
@@ -669,7 +683,7 @@ mod tests {
 
     #[test]
     fn passes_windows_1250_encoding_to_ripgrep() {
-        let request = SearchRequest {
+        let mut request = SearchRequest {
             query: "Problémy".to_string(),
             path_query: String::new(),
             path: "/tmp".to_string(),
@@ -693,10 +707,31 @@ mod tests {
             ignore_build_artifacts: false,
         };
 
-        let args = RipgrepSidecarProvider::args(request, &PluginRegistry::default());
+        let args = RipgrepSidecarProvider::args(request.clone(), &PluginRegistry::default());
         assert!(args
             .windows(2)
             .any(|pair| pair == ["--encoding", "windows-1250"]));
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("central-european.txt");
+        std::fs::write(&path, b"Probl\xe9my ur\xe8i\x9d\r\n").unwrap();
+        request.path = path.to_string_lossy().into_owned();
+        request.encoding = "utf-8".to_string();
+        resolve_auto_encoding(&mut request);
+        assert_eq!(request.encoding, "utf-8");
+
+        request.encoding = "auto".to_string();
+        resolve_auto_encoding(&mut request);
+        assert_eq!(request.encoding, "windows-1250");
+        let args = RipgrepSidecarProvider::args(request.clone(), &PluginRegistry::default());
+        assert!(args
+            .windows(2)
+            .any(|pair| pair == ["--encoding", "windows-1250"]));
+
+        request.path = directory.path().to_string_lossy().into_owned();
+        request.encoding = "auto".to_string();
+        resolve_auto_encoding(&mut request);
+        assert_eq!(request.encoding, "auto");
     }
 
     #[test]

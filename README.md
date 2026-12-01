@@ -67,6 +67,15 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
+### Search Windows-1250 text
+
+With **Encoding** set to **Auto**, paste the full file path into the search path
+field. Searchmonkey can recognize Windows-1250 when the file contains enough
+distinctive characters. If detection is inconclusive, or you are searching a
+folder of Windows-1250 files, open **Filters**, set **Encoding**
+to **Central European (Windows-1250)**, and run the search again. Search results
+and the file preview both use the selected encoding.
+
 ## Command line
 
 Searchmonkey accepts a small, ripgrep-inspired command line that opens the desktop interface. A pattern starts the search immediately; passing only a path populates the path field without searching.

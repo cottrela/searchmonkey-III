@@ -71,8 +71,10 @@ export async function listenSearchStatusChanged(onEvent: (event: SearchStatusCha
   return listen<SearchStatusChangedEvent>('search_status_changed', (event) => onEvent(event.payload));
 }
 
-export async function startSearch(request: SearchRequest): Promise<number> {
-  return invoke<number>('start_search', { request });
+export async function startSearch(
+  request: SearchRequest
+): Promise<{ searchId: number; encoding: SearchRequest['encoding'] }> {
+  return invoke('start_search', { request });
 }
 
 export async function getSearchStatus(searchId: number): Promise<SearchStatus> {

@@ -920,13 +920,20 @@ fn write_to_clipboard_command(program: &str, args: &[&str], text: &str) -> Resul
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StartedSearch {
+    search_id: u64,
+    encoding: String,
+}
+
 #[tauri::command]
 async fn start_search(
     app: tauri::AppHandle,
     request: SearchRequest,
     sessions: State<'_, SearchSessions>,
     plugin_index: State<'_, PluginIndexRuntime>,
-) -> Result<u64, String> {
+) -> Result<StartedSearch, String> {
     queue_plugin_scan_for_path(&plugin_index, &request.path);
     let search_id = sessions.next_id.fetch_add(1, Ordering::Relaxed) + 1;
     let session = Arc::new(SearchSession::new(search_id));
@@ -949,7 +956,7 @@ async fn start_search(
             request.max_matches
         );
     }
-    let mut child = provider.spawn(request).map_err(|err| err.to_string())?;
+    let (mut child, encoding) = provider.spawn(request).map_err(|err| err.to_string())?;
     let child_pid = child.id();
     let stdout = child
         .stdout
@@ -1025,7 +1032,10 @@ async fn start_search(
         plugin_index.search_finished();
     });
 
-    Ok(search_id)
+    Ok(StartedSearch {
+        search_id,
+        encoding,
+    })
 }
 
 #[tauri::command]

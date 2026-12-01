@@ -84,6 +84,7 @@
   let excludePatterns = $state<string[]>([]);
   let contextLines = $state(0);
   let options = $state<SearchOptions>(defaultSearchOptions());
+  let resultEncoding = $state<SearchOptions['encoding']>(defaultSearchOptions().encoding);
   let recentSearches = $state<SearchCriteria[]>([]);
   let savedSearches = $state<SearchCriteria[]>([]);
 
@@ -1524,6 +1525,7 @@
       return;
     }
 
+    const searchEncoding = options.encoding;
     searchState = 'starting';
     errorMessage = '';
     elapsedMs = 0;
@@ -1546,7 +1548,7 @@
         await listenSearchStatusChanged(handleSearchStatusChanged)
       ];
       const includeFromType = includePatternsForType();
-      const searchId = await startSearchCommand(
+      const { searchId, encoding } = await startSearchCommand(
         {
           query: cleanQuery,
           path_query: cleanPathQuery,
@@ -1564,13 +1566,14 @@
           modified_after: options.modified_after,
           search_supported_documents: options.search_supported_documents,
           skip_binary: options.skip_binary,
-          encoding: options.encoding,
+          encoding: searchEncoding,
           max_matches: options.max_matches,
           respect_gitignore: options.respect_gitignore,
           ignore_node_modules: options.ignore_node_modules,
           ignore_build_artifacts: options.ignore_build_artifacts
         }
       );
+      resultEncoding = encoding;
       activeSearchId = searchId;
       const status = await getSearchStatus(searchId);
       backendMatchCount = status.total_matches;
@@ -2004,7 +2007,7 @@
 
     if (!nextViewport) return;
 
-    const previewKey = `${filePath}:${nextViewport.start}:${nextViewport.end}:${options.encoding}`;
+    const previewKey = `${filePath}:${nextViewport.start}:${nextViewport.end}:${resultEncoding}`;
 
     if (loadedPreviewKey === previewKey) {
       return;
@@ -2017,7 +2020,7 @@
     previewIsLoading = true;
 
     withTimeout(
-      readFilePreview(filePath, nextViewport.start, nextViewport.end, options.encoding),
+      readFilePreview(filePath, nextViewport.start, nextViewport.end, resultEncoding),
       PREVIEW_LOAD_TIMEOUT_MS,
       'Preview is taking too long. Search is still usable; try another result or a smaller file.'
     )

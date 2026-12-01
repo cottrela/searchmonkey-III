@@ -71,6 +71,16 @@
     examples={['node_modules', 'target', '*.tmp', 'build output']}
   />
 
+  <div class="field">
+    <label for="encoding">Encoding</label>
+    <select id="encoding" bind:value={options.encoding}>
+      <option value="auto">Auto</option>
+      <option value="utf-8">UTF-8</option>
+      <option value="windows-1250">Central European (Windows-1250)</option>
+      <option value="ascii">ASCII</option>
+    </select>
+  </div>
+
   <button
     class="advanced-toggle"
     type="button"
@@ -171,15 +181,6 @@
           <input type="checkbox" bind:checked={options.ignore_build_artifacts} />
           <span>Exclude build artifacts</span>
         </label>
-        <div class="field">
-          <label for="encoding">Encoding</label>
-          <select id="encoding" bind:value={options.encoding}>
-            <option value="auto">Auto</option>
-            <option value="utf-8">UTF-8</option>
-            <option value="windows-1250">Central European (Windows-1250)</option>
-            <option value="ascii">ASCII</option>
-          </select>
-        </div>
         <div class="field">
           <label for="max-matches">Maximum total matches</label>
           <input id="max-matches" type="number" min="1" max="100000" bind:value={options.max_matches} />
