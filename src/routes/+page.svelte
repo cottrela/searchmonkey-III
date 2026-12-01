@@ -98,6 +98,7 @@
   let searchState = $state<SearchState>('idle');
   let errorMessage = $state('');
   let hasSearched = $state(false);
+  let nameOnly = $state(false);
   let activeSearchId = $state<number | null>(null);
   let searchUnlisteners: Array<() => void> = [];
   let improveMenuEventUnlisten: (() => void) | null = null;
@@ -294,8 +295,12 @@
     reindexingPaths = nextPaths;
   });
   const scopePanelVisibleInLayout = $derived(activeLayoutMode === 'full');
-  const sidePanelVisibleInLayout = $derived(activeLayoutMode !== 'focus' || compactView === 'preview' || regexTesterOpen);
+  const sidePanelVisibleInLayout = $derived(!nameOnly && (activeLayoutMode !== 'focus' || compactView === 'preview' || regexTesterOpen));
   const workspaceGridTemplate = $derived.by(() => {
+    if (nameOnly) {
+      return scopePanelVisibleInLayout ? '280px minmax(0, 1fr)' : 'minmax(0, 1fr)';
+    }
+
     if (activeLayoutMode === 'full') {
       return `280px minmax(360px, 3fr) 8px minmax(300px, var(--preview-width))`;
     }
@@ -1183,7 +1188,7 @@
   }
 
   function currentCriteria(
-    name = query.trim() || filename(path.trim()) || 'Untitled search',
+    name = query.trim() || pathQuery.trim() || filename(path.trim()) || 'Untitled search',
     settings = { includeFilters: true, includePath: true, includeOptions: true }
   ): SearchCriteria {
     return {
@@ -1255,6 +1260,8 @@
       const queryName = options.search_mode === 'regex' ? `${cleanQuery} regex` : cleanQuery;
       return truncatePresetName(queryName);
     }
+
+    if (pathQuery.trim()) return truncatePresetName(pathQuery.trim());
 
     const cleanPath = path.trim();
     const cleanHome = normalizedPathForCompare(defaultHomePath);
@@ -1563,9 +1570,9 @@
     const cleanPathQuery = pathQuery.trim();
     const cleanPath = path.trim();
 
-    if (!cleanQuery) {
+    if (!cleanQuery && !cleanPathQuery) {
       searchState = 'failed';
-      errorMessage = 'Enter search text before starting.';
+      errorMessage = 'Enter search text or a file or folder name before starting.';
       return;
     }
 
@@ -1576,6 +1583,11 @@
     }
 
     const searchEncoding = options.encoding;
+    nameOnly = !cleanQuery;
+    if (nameOnly) {
+      closeRegexTester();
+      compactView = 'results';
+    }
     searchState = 'starting';
     errorMessage = '';
     elapsedMs = 0;
@@ -1674,7 +1686,7 @@
       return;
     }
 
-    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'r' && searchModeRegex()) {
+    if (!nameOnly && (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'r' && searchModeRegex()) {
       event.preventDefault();
       if (regexTesterOpen) {
         closeRegexTester();
@@ -1691,6 +1703,7 @@
     }
 
     if (isEditableTarget(event.target)) return;
+    if (nameOnly && (event.key !== 'Enter' || (event.target instanceof Element && event.target.closest('button, summary, a')))) return;
 
     if ((event.key === 'Enter' || event.key === 'F4') && selected && (compactView === 'preview' || activeLayoutMode !== 'focus')) {
       event.preventDefault();
@@ -2177,10 +2190,16 @@
   {/if}
 
   <div class="results-toolbar" aria-label="Results actions">
-    <span>{groups.length} files</span>
-    <span>{displayedMatchCount} matches</span>
+    {#if nameOnly}
+      <span>{groups.length} {groups.length === 1 ? 'result' : 'results'}</span>
+    {:else}
+      <span>{groups.length} files</span>
+      <span>{displayedMatchCount} matches</span>
+    {/if}
     <button type="button" onclick={() => (filtersOpen = true)}>Filters</button>
-    <button type="button" disabled={!selected} onclick={() => (compactView = 'preview')}>Preview</button>
+    {#if !nameOnly}
+      <button type="button" disabled={!selected} onclick={() => (compactView = 'preview')}>Preview</button>
+    {/if}
   </div>
 
   <div
@@ -2213,6 +2232,7 @@
       {reindexingPaths}
       state={searchState}
       {hasSearched}
+      {nameOnly}
       onSelect={selectMatch}
       onOpen={openFile}
       onReveal={revealFile}
@@ -2397,6 +2417,7 @@
     state={searchState}
     totalMatches={Math.max(displayedMatchCount, backendMatchCount)}
     filesWithMatches={groups.length}
+    {nameOnly}
     {elapsedMs}
     {errorMessage}
     pluginStatus={pluginStatus}

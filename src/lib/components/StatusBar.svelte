@@ -5,6 +5,7 @@
     state,
     totalMatches,
     filesWithMatches,
+    nameOnly = false,
     elapsedMs = 0,
     errorMessage = '',
     pluginStatus = null,
@@ -13,6 +14,7 @@
     state: SearchState;
     totalMatches: number;
     filesWithMatches: number;
+    nameOnly?: boolean;
     elapsedMs?: number;
     errorMessage?: string;
     pluginStatus?: PluginIndexSummary | null;
@@ -77,8 +79,12 @@
   </div>
 
   <div class="metrics">
-    <span>{matchLabel}</span>
-    <span>{filesWithMatches} files</span>
+    {#if nameOnly}
+      <span>{totalMatches} {totalMatches === 1 ? 'result' : 'results'}</span>
+    {:else}
+      <span>{matchLabel}</span>
+      <span>{filesWithMatches} files</span>
+    {/if}
     {#if pluginSummary}
       <button type="button" class="plugin-summary" onclick={onManagePlugins}>
         <span>{pluginSummary.label}</span>
@@ -95,7 +101,7 @@
       </button>
     {/if}
     {#if state === 'starting' || state === 'running' || state === 'cancelling'}
-      <span>Scanning current files</span>
+      <span>{nameOnly ? 'Scanning names' : 'Scanning current files'}</span>
     {/if}
     <span class="tagline">Fast local search powered by rigrep.</span>
   </div>

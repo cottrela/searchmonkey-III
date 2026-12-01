@@ -15,6 +15,7 @@
         key: string;
         path: string;
         count: number;
+        kind?: SearchMatch['path_kind'];
         top: number;
         height: number;
       }
@@ -67,6 +68,7 @@
     reindexingPaths,
     state: searchState,
     hasSearched,
+    nameOnly,
     onSelect,
     onOpen,
     onReveal,
@@ -81,6 +83,7 @@
     reindexingPaths: Set<string>;
     state: SearchState;
     hasSearched: boolean;
+    nameOnly: boolean;
     onSelect: (match: SearchMatch) => void;
     onOpen: (path: string) => void;
     onReveal: (path: string) => void;
@@ -100,6 +103,7 @@
   const matchTotal = $derived.by(() => groups.reduce((total, group) => total + group.matches.length, 0));
   const currentSortMode = $derived.by(() => {
     const mode = `${options.sort_by}_${options.sort_direction}` as SortMode;
+    if (nameOnly && options.sort_by === 'match_count') return 'relevance_desc';
     return SUPPORTED_SORT_MODES.has(mode) ? mode : 'relevance_desc';
   });
   const totalHeight = $derived.by(() => {
@@ -117,7 +121,7 @@
     return rows.slice(firstIndex, lastIndex + 1);
   });
   const currentFileRow = $derived.by(() => {
-    if (!options.group_by_file || !fileRows.length) return null;
+    if (nameOnly || !options.group_by_file || !fileRows.length) return null;
     return lastFileRowAtOrBefore(scrollTop);
   });
   const selectedMetaOutdated = $derived(Boolean(selected?.meta_outdated));
@@ -148,17 +152,20 @@
     let top = 0;
 
     for (const group of resultGroups) {
-      if (options.group_by_file) {
+      if (nameOnly || options.group_by_file) {
         nextRows.push({
           type: 'file',
           key: `file:${group.path}`,
           path: group.path,
           count: group.matches.length,
+          kind: group.matches[0]?.path_kind,
           top,
           height: FILE_ROW_HEIGHT
         });
         top += FILE_ROW_HEIGHT;
       }
+
+      if (nameOnly) continue;
 
       for (const [index, match] of group.matches.entries()) {
         nextRows.push({
@@ -446,6 +453,9 @@
     const filePath = row.type === 'file' ? row.path : row.match.path;
     const group = groupForPath(filePath);
     const fileName = filename(filePath);
+    if (row.type === 'file' && row.kind) {
+      return { cue: firstCue(fileName), primary: fileName, secondary: parentPath(filePath) };
+    }
     const matches = group?.matches.length ?? (row.type === 'file' ? row.count : 1);
     const matchText = `${formatCount(matches)} ${matches === 1 ? 'match' : 'matches'}`;
 
@@ -610,7 +620,11 @@
   <div class="panel-title">
     <div class="title-block">
       <h2>Results</h2>
-      <span>{formatCount(groups.length)} files · {formatCount(matchTotal)} matches</span>
+      {#if nameOnly}
+        <span>{formatCount(groups.length)} {groups.length === 1 ? 'result' : 'results'}</span>
+      {:else}
+        <span>{formatCount(groups.length)} files · {formatCount(matchTotal)} matches</span>
+      {/if}
       {#if (selectedMetaOutdated || selectedReindexing) && selected}
         <button
           type="button"
@@ -628,48 +642,52 @@
         <span>Sort</span>
         <select value={currentSortMode} onchange={setSortMode}>
           {#each SORT_MODE_OPTIONS as sortOption}
-            <option value={sortOption.value}>{sortOption.label}</option>
+            {#if !nameOnly || !sortOption.value.startsWith('match_count')}
+              <option value={sortOption.value}>{sortOption.label}</option>
+            {/if}
           {/each}
         </select>
       </label>
-      <label class="toggle-control">
-        <input type="checkbox" bind:checked={options.group_by_file} />
-        <span>Group by file</span>
-      </label>
-      <label class="toggle-control">
-        <input type="checkbox" bind:checked={options.show_line_numbers} />
-        <span>Show line numbers</span>
-      </label>
-      <details class="result-options-menu more-actions" ontoggle={handleMoreActionsToggle} onfocusout={handleMoreActionsFocusOut}>
-        <summary title="Result options" aria-label="Result options">...</summary>
-        <div class="menu">
-          <label class="toggle-control">
-            <input type="checkbox" bind:checked={options.group_by_file} />
-            <span>Group by file</span>
-          </label>
-          <label class="toggle-control">
-            <input type="checkbox" bind:checked={options.show_line_numbers} />
-            <span>Show line numbers</span>
-          </label>
-          {#if (selectedMetaOutdated || selectedReindexing) && selected}
-            <button type="button" class="menu-link" onclick={() => onReindex(selected)} disabled={selectedReindexing}>
-              {selectedReindexing ? 'Queued for re-index' : 'Re-index file?'}
-            </button>
-          {/if}
-        </div>
-      </details>
+      {#if !nameOnly}
+        <label class="toggle-control">
+          <input type="checkbox" bind:checked={options.group_by_file} />
+          <span>Group by file</span>
+        </label>
+        <label class="toggle-control">
+          <input type="checkbox" bind:checked={options.show_line_numbers} />
+          <span>Show line numbers</span>
+        </label>
+        <details class="result-options-menu more-actions" ontoggle={handleMoreActionsToggle} onfocusout={handleMoreActionsFocusOut}>
+          <summary title="Result options" aria-label="Result options">...</summary>
+          <div class="menu">
+            <label class="toggle-control">
+              <input type="checkbox" bind:checked={options.group_by_file} />
+              <span>Group by file</span>
+            </label>
+            <label class="toggle-control">
+              <input type="checkbox" bind:checked={options.show_line_numbers} />
+              <span>Show line numbers</span>
+            </label>
+            {#if (selectedMetaOutdated || selectedReindexing) && selected}
+              <button type="button" class="menu-link" onclick={() => onReindex(selected)} disabled={selectedReindexing}>
+                {selectedReindexing ? 'Queued for re-index' : 'Re-index file?'}
+              </button>
+            {/if}
+          </div>
+        </details>
+      {/if}
     </div>
   </div>
 
   {#if !hasSearched}
-    <div class="empty">Choose a folder and search text files</div>
+    <div class="empty">Choose a folder and enter search text or a file or folder name</div>
   {:else if (searchState === 'starting' || searchState === 'running' || searchState === 'cancelling') && groups.length === 0}
     <div class="empty active-search">
       <span class="spinner" aria-hidden="true"></span>
-      <span>{searchState === 'cancelling' ? 'Cancelling search...' : 'Searching current files...'}</span>
+      <span>{searchState === 'cancelling' ? 'Cancelling search...' : nameOnly ? 'Searching file and folder names...' : 'Searching current files...'}</span>
     </div>
   {:else if groups.length === 0}
-    <div class="empty">No matches found</div>
+    <div class="empty">{nameOnly ? 'No matching files or folders found' : 'No matches found'}</div>
   {:else}
     {#if currentFileRow && scrollTop > FILE_ROW_HEIGHT && options.group_by_file}
       <div class="current-file-header" aria-label="Current file">
@@ -701,8 +719,8 @@
               <span title={parentPath(row.path)}>{parentPath(row.path)}</span>
             </div>
             <span class="file-actions">
-              <span class="count">{matchLabel(row.count)}</span>
-              <button type="button" title="Open file" onclick={(event) => handleAction(event, () => onOpen(row.path))}>Open</button>
+              <span class="count">{row.kind === 'folder' ? 'Folder' : row.kind === 'file' ? 'File' : matchLabel(row.count)}</span>
+              <button type="button" title={row.kind === 'folder' ? 'Open folder' : 'Open file'} onclick={(event) => handleAction(event, () => onOpen(row.path))}>Open</button>
               <details class="more-actions" ontoggle={handleMoreActionsToggle} onfocusout={handleMoreActionsFocusOut}>
                 <summary title="More actions" aria-label="More actions">...</summary>
                 <div class="menu">

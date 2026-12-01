@@ -37,6 +37,7 @@ export type CliLaunchRequest = {
 
 export type SearchMatch = {
   path: string;
+  path_kind?: 'file' | 'folder';
   preview_path?: string | null;
   display_context?: string | null;
   plugin_id?: string | null;

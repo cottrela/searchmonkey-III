@@ -265,6 +265,7 @@ impl RipgrepSidecarProvider {
             .map(|offset| offset + first_byte_offset.unwrap_or(0));
 
         Some(SearchMatch {
+            path_kind: None,
             path: data["path"]["text"]
                 .as_str()
                 .unwrap_or_default()
@@ -464,7 +465,7 @@ pub fn sidecar_path(program: &str) -> Result<PathBuf> {
     Ok(command_path)
 }
 
-fn normalize_glob_pattern(pattern: String) -> String {
+pub(super) fn normalize_glob_pattern(pattern: String) -> String {
     pattern.replace('\\', "/")
 }
 
@@ -476,7 +477,7 @@ fn apply_platform_default_excludes(args: &mut Vec<String>, search_path: &Path) {
 }
 
 #[cfg(target_os = "macos")]
-fn platform_default_excludes(search_path: &Path) -> Vec<&'static str> {
+pub(super) fn platform_default_excludes(search_path: &Path) -> Vec<&'static str> {
     if !is_broad_macos_search_root(search_path) {
         return Vec::new();
     }
@@ -513,7 +514,7 @@ fn platform_default_excludes(search_path: &Path) -> Vec<&'static str> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn platform_default_excludes(_search_path: &Path) -> Vec<&'static str> {
+pub(super) fn platform_default_excludes(_search_path: &Path) -> Vec<&'static str> {
     Vec::new()
 }
 
@@ -559,6 +560,10 @@ impl ResultPathFilter {
             }
         }
 
+        self.matches_globs(path)
+    }
+
+    pub(super) fn matches_globs(&self, path: &Path) -> bool {
         let include_matches = self.include_patterns.is_empty()
             || self
                 .include_patterns
@@ -646,7 +651,7 @@ fn resolve_auto_encoding(request: &mut SearchRequest) {
     }
 }
 
-fn expand_search_path(path: &str) -> String {
+pub(super) fn expand_search_path(path: &str) -> String {
     if path == "~" {
         return home_dir().unwrap_or_else(|| path.to_string());
     }
