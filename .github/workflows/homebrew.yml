@@ -1,0 +1,127 @@
+name: Publish to Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag to publish, for example v0.4.2
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-searchmonkey
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      CASK_ASSET: Searchmonkey_universal.app.tar.gz
+      CASK_API: repos/cottrela/homebrew-searchmonkey/contents/Casks/searchmonkey.rb
+
+    steps:
+      - name: Verify the released application
+        id: asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Expected a stable release tag such as v0.4.2"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease | jq -e '(.isDraft or .isPrerelease) | not' >/dev/null
+
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$CASK_ASSET" --output "$RUNNER_TEMP/$CASK_ASSET"
+
+          python3 - "$RUNNER_TEMP/$CASK_ASSET" "$version" <<'PY'
+          import hashlib
+          import os
+          import plistlib
+          import sys
+          import tarfile
+
+          filename, version = sys.argv[1:]
+          with tarfile.open(filename, 'r:gz') as archive:
+              plist = archive.extractfile('Searchmonkey.app/Contents/Info.plist')
+              bundled_version = plistlib.load(plist)['CFBundleShortVersionString']
+          if bundled_version != version:
+              raise SystemExit(f'Archive bundle version {bundled_version} does not match {version}.')
+          with open(filename, 'rb') as asset:
+              digest = hashlib.file_digest(asset, 'sha256').hexdigest()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={version}\nsha256={digest}\n')
+          PY
+
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ steps.asset.outputs.version }}
+          SHA256: ${{ steps.asset.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Configure HOMEBREW_TAP_TOKEN with Contents write access to cottrela/homebrew-searchmonkey."
+            exit 1
+          fi
+
+          gh api "$CASK_API?ref=main" > "$RUNNER_TEMP/cask.json"
+
+          # Use the current blob SHA so a concurrent maintainer edit cannot be overwritten.
+          python3 - "$RUNNER_TEMP/cask.json" "$RUNNER_TEMP/cask-update.json" <<'PY'
+          import base64
+          import json
+          import os
+          import re
+          import sys
+
+          source_path, update_path = sys.argv[1:]
+          with open(source_path) as f:
+              source = json.load(f)
+
+          version = os.environ['VERSION']
+          digest = os.environ['SHA256']
+          cask = base64.b64decode(source['content']).decode()
+          versions = re.findall(r'^  version "(\d+\.\d+\.\d+)"$', cask, re.M)
+          checksums = re.findall(r'^  sha256 "([a-f0-9]{64})"$', cask, re.M)
+          expected_asset = 'https://github.com/cottrela/searchmonkey-III/releases/download/v#{version}/Searchmonkey_universal.app.tar.gz'
+          if len(versions) != 1 or len(checksums) != 1 or f'  url "{expected_asset}"' not in cask.splitlines():
+              raise SystemExit('Unexpected Searchmonkey cask format or download URL.')
+          current, = versions
+          current_digest, = checksums
+
+          if tuple(map(int, current.split('.'))) > tuple(map(int, version.split('.'))):
+              raise SystemExit(f'Refusing to downgrade the cask from {current} to {version}.')
+          if current == version:
+              if current_digest != digest:
+                  raise SystemExit('The current cask version has a different checksum.')
+              print(f'Homebrew already has Searchmonkey {version}.')
+              sys.exit(0)
+
+          cask = re.sub(r'^  version "[^"]+"$', f'  version "{version}"', cask, flags=re.M)
+          cask = re.sub(r'^  sha256 "[^"]+"$', f'  sha256 "{digest}"', cask, flags=re.M)
+          with open(update_path, 'w') as f:
+              json.dump({
+                  'branch': 'main',
+                  'message': f'Update Searchmonkey cask to {version}',
+                  'sha': source['sha'],
+                  'content': base64.b64encode(cask.encode()).decode(),
+              }, f)
+          PY
+
+          if [[ -f "$RUNNER_TEMP/cask-update.json" ]]; then
+            gh api --method PUT "$CASK_API" --input "$RUNNER_TEMP/cask-update.json" \
+              --jq '.commit.html_url' >> "$GITHUB_STEP_SUMMARY"
+          fi
