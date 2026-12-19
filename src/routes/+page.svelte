@@ -4,6 +4,11 @@
   import { setTheme } from '@tauri-apps/api/app';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { applyTheme, loadThemePreference, THEME_STORAGE_KEY, type ThemePreference } from '$lib/theme';
+  import {
+    loadShowPathQueryPreference,
+    saveShowPathQueryPreference,
+    SHOW_PATH_QUERY_STORAGE_KEY
+  } from '$lib/path-query-preference';
   import { getVersion } from '@tauri-apps/api/app';
   import { listen } from '@tauri-apps/api/event';
   import { openUrl } from '@tauri-apps/plugin-opener';
@@ -566,6 +571,13 @@
     themePreference = preference;
   }
 
+  let showPathQuery = $state(false);
+
+  function setShowPathQuery(show: boolean) {
+    saveShowPathQueryPreference(show);
+    showPathQuery = show;
+  }
+
   $effect(() => applyTheme(themePreference, systemDark || linuxThemeDark));
 
   $effect(() => {
@@ -579,6 +591,7 @@
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
     linuxDesktop = isTauri() && /Linux/i.test(navigator.userAgent);
     themePreference = loadThemePreference();
+    showPathQuery = loadShowPathQueryPreference();
     const syncTheme = () => {
       systemDark = systemTheme.matches;
       // XFCE can report a dark GTK theme without setting a desktop colour scheme.
@@ -591,6 +604,9 @@
     const syncStoredTheme = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY || event.key === null) {
         themePreference = loadThemePreference();
+      }
+      if (event.key === SHOW_PATH_QUERY_STORAGE_KEY || event.key === null) {
+        showPathQuery = loadShowPathQueryPreference();
       }
     };
     syncTheme();
@@ -2170,6 +2186,7 @@
   <SearchBar
     bind:query
     bind:pathQuery
+    pathQueryVisibleByDefault={showPathQuery}
     bind:options
     searching={isSearchActive(searchState)}
     {savedSearches}
@@ -2409,6 +2426,8 @@
       config={fileOpenersConfig}
       {themePreference}
       onThemeChanged={setThemePreference}
+      {showPathQuery}
+      onShowPathQueryChanged={setShowPathQuery}
       {networkSettings}
       {networkSettingsError}
       {savingNetworkSettings}

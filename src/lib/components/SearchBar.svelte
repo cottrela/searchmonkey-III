@@ -6,6 +6,7 @@
   let {
     query = $bindable(''),
     pathQuery = $bindable(''),
+    pathQueryVisibleByDefault = false,
     options = $bindable<SearchOptions>(defaultSearchOptions()),
     searching = false,
     savedSearches = [],
@@ -23,6 +24,7 @@
   }: {
     query: string;
     pathQuery: string;
+    pathQueryVisibleByDefault?: boolean;
     options: SearchOptions;
     searching?: boolean;
     savedSearches?: SearchCriteria[];
@@ -44,6 +46,11 @@
   let pathQueryVisible = $state(false);
   const showPathQuery = $derived(pathQueryVisible || pathQuery.length > 0);
   const visibleLayoutModes = $derived(availableLayoutModes);
+
+  // Follow the saved preference when it loads or is changed in Settings.
+  $effect(() => {
+    pathQueryVisible = pathQueryVisibleByDefault;
+  });
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
