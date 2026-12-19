@@ -18,6 +18,8 @@
     config,
     themePreference,
     onThemeChanged,
+    showPathQuery,
+    onShowPathQueryChanged,
     networkSettings,
     networkSettingsError,
     savingNetworkSettings,
@@ -28,6 +30,8 @@
     config: FileOpenersConfig;
     themePreference: ThemePreference;
     onThemeChanged: (theme: ThemePreference) => void;
+    showPathQuery: boolean;
+    onShowPathQueryChanged: (show: boolean) => void;
     networkSettings: NetworkSettings | null;
     networkSettingsError: string;
     savingNetworkSettings: boolean;
@@ -148,6 +152,14 @@
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
+      </label>
+      <label class="show-path-query">
+        <input
+          type="checkbox"
+          checked={showPathQuery}
+          onchange={(event) => onShowPathQueryChanged(event.currentTarget.checked)}
+        />
+        <span>Show path<small>Whether to display the 'File or folder name' input box by default</small></span>
       </label>
     </section>
 
@@ -272,9 +284,9 @@
   .theme-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
   .network-options { display: grid; gap: 12px; }
-  .network-option { display: flex; align-items: start; gap: 9px; }
-  .network-option input { width: auto; margin: 2px 0; accent-color: var(--accent-fill); }
-  .network-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+  .network-option, .show-path-query { display: flex; align-items: start; gap: 9px; }
+  .network-option input, .show-path-query input { width: auto; margin: 2px 0; accent-color: var(--accent-fill); }
+  .network-option small, .show-path-query small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
   .entries { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .entry { display: grid; grid-template-columns: minmax(100px, .3fr) minmax(180px, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); border-radius: 0; text-align: left; }
   .entry:first-child { border-top: 0; }
